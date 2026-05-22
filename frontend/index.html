@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="JalDrishti — Online Real-Time Survey and Monitoring of Water Bodies in Delhi. Track pH, DO, BOD, turbidity and more.">
+    <title>JalDrishti — Delhi Water Monitoring</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+<body>
+    <div class="water-bg"></div>
+
+    <div class="login-container">
+        <div class="login-box glass" id="auth-box">
+            <!-- Login Form -->
+            <div id="login-form">
+                <div class="login-logo">
+                    <span class="icon">🌊</span>
+                    <h1>JalDrishti</h1>
+                    <p>Delhi Water Bodies Monitoring System</p>
+                </div>
+
+                <div class="form-error" id="login-error"></div>
+
+                <form onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="login-username">Username</label>
+                        <input type="text" id="login-username" placeholder="Enter your username" required autocomplete="username">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" placeholder="Enter your password" required autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="login-btn">
+                        <span>Sign In</span>
+                    </button>
+                </form>
+
+                <div class="form-toggle">
+                    Don't have an account? <a onclick="toggleForm('register')">Create one</a>
+                </div>
+            </div>
+
+            <!-- Register Form -->
+            <div id="register-form" style="display:none;">
+                <div class="login-logo">
+                    <span class="icon">🌊</span>
+                    <h1>Create Account</h1>
+                    <p>Join JalDrishti Monitoring Network</p>
+                </div>
+
+                <div class="form-error" id="register-error"></div>
+
+                <form onsubmit="handleRegister(event)">
+                    <div class="form-group">
+                        <label for="reg-fullname">Full Name</label>
+                        <input type="text" id="reg-fullname" placeholder="Enter your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-username">Username</label>
+                        <input type="text" id="reg-username" placeholder="Choose a username" required autocomplete="username">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-email">Email</label>
+                        <input type="email" id="reg-email" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password">Password</label>
+                        <input type="password" id="reg-password" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password">
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="register-btn">
+                        <span>Create Account</span>
+                    </button>
+                </form>
+
+                <div class="form-toggle">
+                    Already have an account? <a onclick="toggleForm('login')">Sign in</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Check if already logged in
+        fetch('/api/auth/check').then(r => r.json()).then(data => {
+            if (data.authenticated) window.location.href = '/dashboard';
+        });
+
+        function toggleForm(form) {
+            document.getElementById('login-form').style.display = form === 'login' ? 'block' : 'none';
+            document.getElementById('register-form').style.display = form === 'register' ? 'block' : 'none';
+            document.getElementById('login-error').style.display = 'none';
+            document.getElementById('register-error').style.display = 'none';
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('login-btn');
+            const errEl = document.getElementById('login-error');
+            btn.innerHTML = '<span class="loading-spinner"></span>';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('login-username').value,
+                        password: document.getElementById('login-password').value
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    window.location.href = '/dashboard';
+                } else {
+                    errEl.textContent = data.error || 'Login failed';
+                    errEl.style.display = 'block';
+                }
+            } catch (err) {
+                errEl.textContent = 'Connection error. Is the server running?';
+                errEl.style.display = 'block';
+            }
+            btn.innerHTML = '<span>Sign In</span>';
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const btn = document.getElementById('register-btn');
+            const errEl = document.getElementById('register-error');
+            btn.innerHTML = '<span class="loading-spinner"></span>';
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        full_name: document.getElementById('reg-fullname').value,
+                        username: document.getElementById('reg-username').value,
+                        email: document.getElementById('reg-email').value,
+                        password: document.getElementById('reg-password').value
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    window.location.href = '/dashboard';
+                } else {
+                    errEl.textContent = data.error || 'Registration failed';
+                    errEl.style.display = 'block';
+                }
+            } catch (err) {
+                errEl.textContent = 'Connection error. Is the server running?';
+                errEl.style.display = 'block';
+            }
+            btn.innerHTML = '<span>Create Account</span>';
+        }
+    </script>
+</body>
+</html>

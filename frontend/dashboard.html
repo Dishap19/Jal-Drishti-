@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="JalDrishti Dashboard — Real-time monitoring of Delhi water bodies with live sensor data, interactive maps, and alerts.">
+    <title>Dashboard — JalDrishti</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+<body>
+    <div class="water-bg"></div>
+
+    <!-- Sidebar -->
+    <div class="dashboard-layout">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <span class="icon">🌊</span>
+                <h2>JalDrishti</h2>
+            </div>
+            <ul class="nav-menu">
+                <li><a class="nav-item active" href="/dashboard" id="nav-dashboard"><span class="icon">📊</span> Dashboard</a></li>
+                <li><a class="nav-item" href="/reports" id="nav-reports"><span class="icon">📈</span> Reports</a></li>
+                <li><a class="nav-item" onclick="scrollToSection('map-section')" id="nav-map"><span class="icon">🗺️</span> Water Map</a></li>
+                <li><a class="nav-item" onclick="scrollToSection('alerts-section')" id="nav-alerts"><span class="icon">⚠️</span> Alerts <span class="notification-badge" id="sidebar-alert-count" style="display:none;"></span></a></li>
+                <li><a class="nav-item" onclick="scrollToSection('charts-section')" id="nav-charts"><span class="icon">📉</span> Charts</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="user-avatar">A</div>
+                    <div>
+                        <div class="user-name" id="user-name">Admin</div>
+                        <div class="user-role" id="user-role">Administrator</div>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="handleLogout()" style="width:100%;">🚪 Logout</button>
+            </div>
+        </nav>
+
+        <!-- Main -->
+        <main class="main-content">
+            <button class="mobile-toggle" onclick="toggleSidebar()">☰</button>
+
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div>
+                    <h1>Dashboard</h1>
+                    <p style="color:var(--text-secondary);font-size:14px;margin-top:2px;">Real-time monitoring of Delhi water bodies</p>
+                </div>
+                <div class="top-bar-actions">
+                    <div class="live-indicator"><div class="live-dot"></div> LIVE</div>
+                    <div class="notification-bell" onclick="scrollToSection('alerts-section')">
+                        🔔 <span class="notification-badge" id="alert-badge" style="display:none;">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid" id="stats-grid">
+                <div class="stat-card glass">
+                    <div class="stat-icon blue">🌊</div>
+                    <div><div class="stat-value" id="stat-water-bodies">8</div><div class="stat-label">Water Bodies</div></div>
+                </div>
+                <div class="stat-card glass">
+                    <div class="stat-icon emerald">✅</div>
+                    <div><div class="stat-value" id="stat-healthy">—</div><div class="stat-label">Healthy</div></div>
+                </div>
+                <div class="stat-card glass">
+                    <div class="stat-icon amber">⚠️</div>
+                    <div><div class="stat-value" id="stat-warnings">—</div><div class="stat-label">Warnings</div></div>
+                </div>
+                <div class="stat-card glass">
+                    <div class="stat-icon red">🚨</div>
+                    <div><div class="stat-value" id="stat-critical">—</div><div class="stat-label">Critical</div></div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="map-section" id="map-section">
+                <div class="section-header">
+                    <h2>🗺️ Delhi Water Bodies Map</h2>
+                    <span style="color:var(--text-muted);font-size:13px;">Click markers for details</span>
+                </div>
+                <div id="map-container"></div>
+            </div>
+
+            <!-- Water Body Cards -->
+            <div class="section-header"><h2>📊 Live Sensor Readings</h2></div>
+            <div class="data-grid" id="water-body-cards"></div>
+
+            <!-- Charts -->
+            <div class="charts-section" id="charts-section">
+                <div class="section-header">
+                    <h2>📉 Trend Analysis</h2>
+                    <select class="filter-select" id="chart-wb-select" onchange="loadChartData()"></select>
+                </div>
+                <div class="chart-grid">
+                    <div class="chart-card glass">
+                        <h3>pH & DO Trends</h3>
+                        <div class="chart-wrapper"><canvas id="chart-ph-do"></canvas></div>
+                    </div>
+                    <div class="chart-card glass">
+                        <h3>BOD & Turbidity</h3>
+                        <div class="chart-wrapper"><canvas id="chart-bod-turb"></canvas></div>
+                    </div>
+                    <div class="chart-card glass">
+                        <h3>Temperature</h3>
+                        <div class="chart-wrapper"><canvas id="chart-temp"></canvas></div>
+                    </div>
+                    <div class="chart-card glass">
+                        <h3>TDS & Conductivity</h3>
+                        <div class="chart-wrapper"><canvas id="chart-tds-cond"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts -->
+            <div class="alerts-section" id="alerts-section">
+                <div class="section-header">
+                    <h2>⚠️ Recent Alerts</h2>
+                    <button class="btn btn-secondary btn-sm" onclick="markAllRead()">Mark All Read</button>
+                </div>
+                <div class="glass" style="padding:0;overflow:hidden;">
+                    <div class="alert-list" id="alert-list">
+                        <p style="padding:24px;color:var(--text-muted);text-align:center;">Loading alerts...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="/js/charts.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>

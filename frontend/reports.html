@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="JalDrishti Reports — Historical water quality data, trend analysis, and CSV export for Delhi water bodies.">
+    <title>Reports — JalDrishti</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+<body>
+    <div class="water-bg"></div>
+    <div class="dashboard-layout">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-brand"><span class="icon">🌊</span><h2>JalDrishti</h2></div>
+            <ul class="nav-menu">
+                <li><a class="nav-item" href="/dashboard"><span class="icon">📊</span> Dashboard</a></li>
+                <li><a class="nav-item active" href="/reports"><span class="icon">📈</span> Reports</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="user-avatar">A</div>
+                    <div><div class="user-name" id="user-name">Admin</div><div class="user-role" id="user-role">Administrator</div></div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="handleLogout()" style="width:100%;">🚪 Logout</button>
+            </div>
+        </nav>
+
+        <main class="main-content">
+            <button class="mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+
+            <div class="top-bar"><div><h1>Reports & Analytics</h1><p style="color:var(--text-secondary);font-size:14px;margin-top:2px;">Historical data analysis and export</p></div></div>
+
+            <!-- Filters -->
+            <div class="glass" style="padding:20px;margin-bottom:24px;">
+                <div class="report-filters">
+                    <select class="filter-select" id="report-wb-select"><option value="">All Water Bodies</option></select>
+                    <input type="date" class="filter-input" id="report-date" />
+                    <select class="filter-select" id="report-hours">
+                        <option value="6">Last 6 Hours</option>
+                        <option value="12">Last 12 Hours</option>
+                        <option value="24" selected>Last 24 Hours</option>
+                        <option value="48">Last 48 Hours</option>
+                        <option value="168">Last 7 Days</option>
+                    </select>
+                    <button class="btn btn-primary btn-sm" onclick="loadReportData()">🔍 Generate</button>
+                    <button class="btn btn-secondary btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+                </div>
+            </div>
+
+            <!-- Daily Summary -->
+            <div class="section-header"><h2>📋 Daily Summary</h2></div>
+            <div class="glass" style="padding:0;margin-bottom:24px;overflow:hidden;">
+                <div class="table-container">
+                    <table class="data-table" id="daily-table">
+                        <thead>
+                            <tr>
+                                <th>Water Body</th><th>Type</th><th>Avg pH</th><th>Avg DO</th><th>Avg BOD</th>
+                                <th>Avg Temp</th><th>Avg Turb</th><th>Avg TDS</th><th>Readings</th><th>Alerts</th><th>Health</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daily-tbody"><tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:40px;">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Historical Chart -->
+            <div class="section-header"><h2>📉 Historical Trends</h2></div>
+            <div class="chart-grid" style="margin-bottom:24px;">
+                <div class="chart-card glass"><h3>pH & Dissolved Oxygen</h3><div class="chart-wrapper"><canvas id="report-chart-1"></canvas></div></div>
+                <div class="chart-card glass"><h3>BOD & Turbidity</h3><div class="chart-wrapper"><canvas id="report-chart-2"></canvas></div></div>
+            </div>
+
+            <!-- Raw Data Table -->
+            <div class="section-header"><h2>📊 Raw Sensor Data</h2></div>
+            <div class="glass" style="padding:0;margin-bottom:24px;overflow:hidden;">
+                <div class="table-container">
+                    <table class="data-table" id="raw-table">
+                        <thead>
+                            <tr><th>Time</th><th>Water Body</th><th>pH</th><th>DO (mg/L)</th><th>BOD (mg/L)</th><th>Temp (°C)</th><th>Turbidity (NTU)</th><th>TDS (mg/L)</th><th>Cond (µS/cm)</th></tr>
+                        </thead>
+                        <tbody id="raw-tbody"><tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:40px;">Select filters and click Generate</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        let reportChart1 = null, reportChart2 = null;
+
+        // Auth check
+        fetch('/api/auth/check').then(r=>r.json()).then(d=>{
+            if(!d.authenticated) window.location.href='/';
+            else { document.getElementById('user-name').textContent=d.user.full_name||d.user.username; document.getElementById('user-avatar').textContent=(d.user.full_name||d.user.username)[0].toUpperCase(); document.getElementById('user-role').textContent=d.user.role; }
+        });
+
+        // Load water bodies for filter
+        fetch('/api/sensors/water-bodies',{credentials:'include'}).then(r=>r.json()).then(d=>{
+            const sel=document.getElementById('report-wb-select');
+            (d.water_bodies||[]).forEach(wb=>{const o=document.createElement('option');o.value=wb.id;o.textContent=wb.name;sel.appendChild(o);});
+            loadDailySummary();
+        });
+
+        async function loadDailySummary(){
+            const res=await fetch('/api/reports/daily',{credentials:'include'});
+            const d=await res.json();
+            const tbody=document.getElementById('daily-tbody');
+            if(!d.report||d.report.length===0){tbody.innerHTML='<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:40px;">No data</td></tr>';return;}
+            tbody.innerHTML=d.report.map(r=>{
+                const a=r.averages||{};
+                const healthClass=r.alert_count>10?'critical':r.alert_count>3?'warning':'good';
+                const healthLabel=r.alert_count>10?'Critical':r.alert_count>3?'Warning':'Good';
+                return `<tr>
+                    <td><strong>${r.water_body.name}</strong></td><td>${r.water_body.body_type}</td>
+                    <td>${a.ph??'—'}</td><td>${a.dissolved_oxygen??'—'}</td><td>${a.bod??'—'}</td>
+                    <td>${a.temperature??'—'}</td><td>${a.turbidity??'—'}</td><td>${a.tds??'—'}</td>
+                    <td>${r.readings_count}</td><td>${r.alert_count}</td>
+                    <td><span class="health-badge ${healthClass}">${healthLabel}</span></td>
+                </tr>`;
+            }).join('');
+        }
+
+        async function loadReportData(){
+            const wbId=document.getElementById('report-wb-select').value;
+            const hours=document.getElementById('report-hours').value;
+            let url=`/api/sensors/${wbId||1}/history?hours=${hours}&limit=500`;
+            if(!wbId){url=`/api/sensors/1/history?hours=${hours}&limit=500`;}
+            const res=await fetch(url,{credentials:'include'});
+            const d=await res.json();
+            const readings=d.readings||[];
+
+            // Raw table
+            const tbody=document.getElementById('raw-tbody');
+            if(readings.length===0){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:40px;">No data found</td></tr>';return;}
+            tbody.innerHTML=readings.slice(0,200).map(r=>{
+                const t=new Date(r.timestamp);
+                return `<tr><td>${t.toLocaleString()}</td><td>${r.water_body_name||''}</td><td>${r.ph}</td><td>${r.dissolved_oxygen}</td><td>${r.bod}</td><td>${r.temperature}</td><td>${r.turbidity}</td><td>${r.tds}</td><td>${r.conductivity}</td></tr>`;
+            }).join('');
+
+            // Charts
+            const labels=readings.map(r=>new Date(r.timestamp).toLocaleTimeString());
+            const chartOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}},scales:{x:{ticks:{color:'#64748b',maxTicksLimit:10},grid:{color:'rgba(255,255,255,0.04)'}},y:{ticks:{color:'#64748b'},grid:{color:'rgba(255,255,255,0.04)'}}}};
+
+            if(reportChart1) reportChart1.destroy();
+            reportChart1=new Chart(document.getElementById('report-chart-1'),{type:'line',data:{labels,datasets:[
+                {label:'pH',data:readings.map(r=>r.ph),borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.1)',tension:0.3,pointRadius:0,borderWidth:2,fill:true},
+                {label:'DO (mg/L)',data:readings.map(r=>r.dissolved_oxygen),borderColor:'#00e676',backgroundColor:'rgba(0,230,118,0.1)',tension:0.3,pointRadius:0,borderWidth:2,fill:true}
+            ]},options:chartOpts});
+
+            if(reportChart2) reportChart2.destroy();
+            reportChart2=new Chart(document.getElementById('report-chart-2'),{type:'line',data:{labels,datasets:[
+                {label:'BOD',data:readings.map(r=>r.bod),borderColor:'#ffb300',backgroundColor:'rgba(255,179,0,0.1)',tension:0.3,pointRadius:0,borderWidth:2,fill:true},
+                {label:'Turbidity',data:readings.map(r=>r.turbidity),borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,0.1)',tension:0.3,pointRadius:0,borderWidth:2,fill:true}
+            ]},options:chartOpts});
+        }
+
+        function exportCSV(){
+            const wbId=document.getElementById('report-wb-select').value;
+            const hours=document.getElementById('report-hours').value;
+            let url=`/api/reports/export?hours=${hours}`;
+            if(wbId) url+=`&water_body_id=${wbId}`;
+            window.open(url,'_blank');
+        }
+
+        function handleLogout(){fetch('/api/auth/logout',{method:'POST',credentials:'include'}).then(()=>window.location.href='/');}
+    </script>
+</body>
+</html>
